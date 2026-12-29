@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: classco
+      POSTGRES_USER: classco
+      POSTGRES_PASSWORD: classco
+    ports:
+      - "5432:5432"
+    volumes:
+      - classco-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U classco -d classco"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      CLASSCO_ENVIRONMENT: development
+      CLASSCO_DATABASE_URL: postgresql+asyncpg://classco:classco@postgres:5432/classco
+      CLASSCO_CORS_ORIGINS: '["http://localhost:3000"]'
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  classco-postgres-data:

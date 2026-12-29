@@ -1,0 +1,90 @@
+# ClassCo API Contract
+
+Status: Foundation contract
+Base path: `/api/v1`
+Format: JSON UTF-8
+
+## Contract rules
+
+- OpenAPI is generated from FastAPI request and response schemas.
+- Public schemas are separate from SQLAlchemy models.
+- UUIDs are serialized as strings.
+- Instants use RFC 3339 UTC timestamps. Local schedule inputs include an IANA timezone.
+- Money uses integer Rial plus an explicit display/input denomination where relevant.
+- Mutating commands accept `Idempotency-Key` when retries could create a business event.
+- Resource ownership comes from the authenticated identity, never from client teacher_id.
+- `PATCH` uses explicit null semantics documented per field.
+- Collection endpoints use cursor pagination where unbounded growth is possible.
+
+## Response shapes
+
+Success responses are resource-specific. Errors use:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "The request is invalid.",
+    "fields": [{ "field": "name", "message": "Required." }],
+    "request_id": "uuid"
+  }
+}
+```
+
+Messages are safe for users. SQL, stack traces, credentials, provider payloads, and internal paths never appear in responses.
+
+## Foundation endpoints
+
+- `GET /health` checks process health and returns service/version.
+- `GET /ready` checks required dependencies and returns readiness state.
+- `GET /openapi.json` exposes the generated contract in non-production or authenticated production access.
+
+## Milestone 2 identity endpoints
+
+- `POST /auth/register` creates an email account, teacher tenant, owner
+  membership and server-side session.
+- `POST /auth/login` authenticates with a generic invalid-credentials error
+  and creates a new session.
+- `POST /auth/logout` revokes the current session and requires CSRF.
+- `GET /me` returns the authenticated user and resolved tenant context.
+- `GET /tenants/{tenant_id}/settings` reads settings only for the current
+  tenant; another tenant is returned as `RESOURCE_NOT_FOUND`.
+- `PATCH /tenants/{tenant_id}/settings` updates current-tenant settings for
+  an owner/admin and requires CSRF.
+- `DELETE /tenants/{tenant_id}/settings` removes only the current tenant's
+  settings row and requires CSRF; it does not delete the tenant or history.
+
+Registration returns an unverified account because no email provider is
+configured. Login and registration rate limiting must be supplied by the
+deployment gateway until an operational limiter is selected.
+
+## Future command conventions
+
+- `POST /sessions/{id}/complete`
+- `POST /sessions/{id}/cancel`
+- `POST /sessions/{id}/reschedule`
+- `POST /sessions/{id}/charge-preview`
+- `POST /charges/{id}/approve`
+- `POST /payments`
+- `POST /payments/{id}/allocations`
+- `POST /payments/{id}/refunds`
+- `POST /package-purchases`
+- `POST /entitlements/{id}/adjust`
+
+Commands return the authoritative resulting resource and any calculation breakdown. They do not expose arbitrary status mutation.
+
+## Idempotency
+
+The server stores tenant, key, request hash, endpoint, response status, response body, resource type, resource ID, and timestamps. Reusing a key with the same request returns the original response. Reusing it with a different request returns `IDEMPOTENCY_CONFLICT`.
+
+## Concurrency
+
+Mutable operational resources expose a version or ETag. Commands may require `If-Match`. Financial and entitlement commands use database row locks and idempotency records.
+
+## Error codes
+
+`AUTH_REQUIRED`, `RESOURCE_NOT_FOUND`, `RESOURCE_FORBIDDEN`, `VALIDATION_ERROR`, `CONCURRENT_MODIFICATION`, `IDEMPOTENCY_CONFLICT`, `SCHEDULE_CONFLICT`, `PRICING_CONFIGURATION_AMBIGUOUS`, `CHARGE_REQUIRES_APPROVAL`, `PAYMENT_ALLOCATION_EXCEEDS_REMAINDER`, `INSUFFICIENT_ENTITLEMENT`, `PROVIDER_TEMPORARILY_UNAVAILABLE`, and `DEPENDENCY_UNAVAILABLE` are stable public codes.
+
+## Frontend contract expectations
+
+Future Next.js workflows require server-returned calculation breakdowns, explicit planned/actual/calculated/approved/paid labels, pagination metadata, loading-safe empty responses, and actionable field-level validation. The frontend is never an authority for balances or pricing.
