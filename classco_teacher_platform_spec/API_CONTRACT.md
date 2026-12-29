@@ -135,3 +135,20 @@ Mutable operational resources expose a version or ETag. Commands may require `If
 ## Frontend contract expectations
 
 Future Next.js workflows require server-returned calculation breakdowns, explicit planned/actual/calculated/approved/paid labels, pagination metadata, loading-safe empty responses, and actionable field-level validation. The frontend is never an authority for balances or pricing.
+
+## Milestone 5 pricing preview
+
+`POST /charge-previews` accepts an authenticated tenant-scoped pricing
+version and explicit session facts. It returns integer Rial totals,
+calculation lines, discount lines, rounding metadata, warnings, and
+`requires_approval`. A preview is not a receivable and does not approve or
+post a charge. Monthly billing and package purchase events must be explicit.
+
+Custom components use structured line items with `description`, positive
+Decimal `quantity`, Decimal `unit_rate_rial`, and a server-derived integer
+`amount_rial`. The amount is rounded with `ROUND_HALF_UP` at each line
+boundary; clients do not submit a second contradictory amount.
+
+Milestone 5 discounts support `plan`, `period`, `session`, and `component`
+scope. Charge scope is reserved. Scope targets are explicit and tenant-owned.
+Validity uses inclusive `valid_from` and exclusive `valid_until` local dates.

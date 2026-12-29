@@ -198,6 +198,9 @@ Milestone 3 implementation details:
 - rounding policy
 - component metadata with strict Pydantic validation
 
+Custom component metadata stores structured line items with description,
+positive quantity, unit rate in Rial, and derived rounded amount.
+
 ### `pricing_assignments`
 
 - `id`, `teacher_id`, `pricing_plan_version_id`
@@ -212,6 +215,9 @@ Milestone 3 implementation details:
 
 - scope, fixed amount/percentage, validity, usage limits, stacking
   policy
+- V1 scopes are plan, period, session, and component; charge scope is
+  reserved. Scope targets are tenant-scoped and validity is inclusive start,
+  exclusive end using local calendar dates.
 - immutable/versioned once used in a finalized charge
 
 ### `cancellation_policy_versions`
