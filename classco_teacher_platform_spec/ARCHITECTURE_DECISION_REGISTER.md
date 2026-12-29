@@ -95,9 +95,29 @@ Type: Technical. Approval required: no.
 
 Decision: Store UTC instants plus IANA timezone and recurring local wall-clock values. DST resolution must be deterministic and recorded on the occurrence.
 
-Recommended default: reject nonexistent local times and require an explicit choice for ambiguous repeated times.
+Approved policy: shift nonexistent local times forward by the exact DST gap, preserving the configured recurrence rule; choose the first chronological instant for ambiguous repeated times. Generate exactly one occurrence in either case and persist the resolution metadata.
 
-Approval required: yes.
+Type: Product-preserving technical. Approval required: no.
+
+The configured local wall-clock time is never rewritten. A nonexistent 02:30
+with a one-hour gap resolves to 03:30 for that occurrence. An ambiguous local
+time resolves to the earlier UTC instant. Both policies are deterministic and
+must be covered by integration tests.
+
+## ADR-013a Overnight sessions
+
+Decision: V1 recurring, one-off, replacement, rescheduled and duration-changed
+sessions must start and finish on the same local calendar date. End must be
+strictly after start; zero-duration and overnight sessions are rejected with
+`VALIDATION_ERROR`. UTC date changes caused by timezone conversion do not make
+a same-day local session overnight.
+
+Reason: V1 does not yet define overnight attendance, billing, or reporting
+semantics. Rejecting it avoids silently changing the teacher's intended local
+calendar day while leaving a future extension point for explicit overnight
+session modeling.
+
+Type: Product. Approval required: no.
 
 ## ADR-014 Exceptions and rescheduling
 
@@ -147,9 +167,8 @@ Type: Technical. Approval required: no. Default display denomination requires ap
 2. Package expiration, rollover, restoration, and refund behavior.
 3. Monthly tuition period, proration, holiday, and missed-session behavior.
 4. Cancellation and late-cancellation charge and entitlement defaults.
-5. DST ambiguous/nonexistent-time behavior.
-6. Holiday calendar behavior.
-7. Custom formula capabilities.
-8. Financial and audit retention periods.
-9. Account closure and personal-data deletion.
-10. Default display denomination.
+5. Holiday calendar behavior.
+6. Custom formula capabilities.
+7. Financial and audit retention periods.
+8. Account closure and personal-data deletion.
+9. Default display denomination.

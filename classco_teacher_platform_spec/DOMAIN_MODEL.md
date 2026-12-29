@@ -107,11 +107,19 @@ group support removes/changes that business constraint through a
 reviewed migration; it does not require redesigning student, session or
 payment identity.
 
-## 6. Milestone 3 implementation boundary
+## 6. Milestone 3 and 4 implementation boundary
 
 - Students use `active`, `paused`, and `archived` statuses.
 - Classes use `active`, `paused`, `completed`, and `archived` statuses.
 - Student and class archival is non-destructive; enrollment rows are retained.
 - Archiving does not automatically change enrollment status.
-- Scheduling, sessions, attendance, pricing, billing, finance, packages,
-  messaging, and reports are outside this milestone.
+- Milestone 4 adds recurring schedule versions, slots, planned occurrences,
+  exceptions and replacements.
+- Planned occurrence states are `scheduled`, `rescheduled`, and `cancelled`;
+  attendance, actual delivery, pricing, billing, finance, packages,
+  messaging, and reports remain outside Milestone 4.
+- Schedule versions and slots are preserved; generated occurrences retain the
+  source version and local recurrence identity.
+- V1 rejects overnight local sessions and applies deterministic DST resolution:
+  shift forward by the exact gap for nonexistent times and choose the first
+  chronological instant for ambiguous times.

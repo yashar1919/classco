@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "classco-backend"
 version = "0.1.0"
-description = "ClassCo backend foundation"
+description = "Classco backend foundation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "alembic>=1.14,<2.0",

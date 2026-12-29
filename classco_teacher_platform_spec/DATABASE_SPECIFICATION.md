@@ -376,6 +376,20 @@ Every projection must be rebuildable from canonical source records.
 - Review triggers and database functions carefully; security-definer
   functions require fixed search_path, least privilege and explicit
   authorization assumptions.
+- Scheduling tables use tenant-scoped composite foreign keys. Recurring
+  occurrence identity is unique on tenant, schedule version, slot, local
+  occurrence date and recurrence sequence. UTC instants, local recurrence
+  values and timezone resolution metadata are stored together.
+- Schedule versions and slots are not updated after occurrences exist.
+  Rescheduling, skipping, cancellation and duration changes append an
+  exception and preserve the original occurrence.
+- Scheduling writes take a PostgreSQL transaction advisory lock per tenant
+  before conflict checks. This is the concurrency safeguard because conflicts
+  are advisory and teacher-confirmed overlaps must remain possible; a global
+  exclusion constraint would incorrectly reject confirmed overlaps.
+- Occurrence intervals use half-open semantics `[planned_start_at,
+planned_end_at)` and exclude cancelled/rescheduled originals from active
+  conflict checks.
 
 ## 11. Migration and compatibility note
 

@@ -40,30 +40,36 @@ rule and its source in the snapshot.
 
 ## 3. Schedule rules
 
--   A recurring schedule has an effective start date and optional
-    effective end date.
--   A schedule version is immutable after it has generated sessions;
-    changes create a new version.
--   Each weekly slot has weekday, local start time, duration or local
-    end time, timezone and optional location.
--   Different weekdays can have different start times and durations.
--   Multiple slots may exist on the same weekday.
--   Overnight sessions must be explicitly supported or explicitly
-    rejected by validation; never infer.
--   Schedule generation is idempotent for a schedule version and date
-    range.
--   The system creates occurrences within a rolling horizon
-    (configurable); it does not generate infinite future sessions.
--   Past sessions are never regenerated from a changed rule.
--   Existing future sessions are not silently overwritten. A preview
-    identifies affected unstarted sessions; teacher confirms changes.
--   One-off sessions and replacement sessions are independent records
-    linked to their origin where relevant.
--   Rescheduling should preserve the original occurrence and create a
-    replacement/movement history, rather than losing the original
-    planned time.
--   Overlap detection warns. Teacher may confirm a legitimate overlap;
-    confirmed override is audited.
+- A recurring schedule has an effective start date and optional
+  effective end date.
+- A schedule version is immutable after it has generated sessions;
+  changes create a new version.
+- Each weekly slot has weekday, local start time, duration or local
+  end time, timezone and optional location.
+- Different weekdays can have different start times and durations.
+- Multiple slots may exist on the same weekday.
+- Overnight sessions must be explicitly supported or explicitly
+  rejected by validation; never infer.
+- Schedule generation is idempotent for a schedule version and date
+  range.
+- The system creates occurrences within a rolling horizon
+  (configurable); it does not generate infinite future sessions.
+- Past sessions are never regenerated from a changed rule.
+- Existing future sessions are not silently overwritten. A preview
+  identifies affected unstarted sessions; teacher confirms changes.
+- One-off sessions and replacement sessions are independent records
+  linked to their origin where relevant.
+- Rescheduling should preserve the original occurrence and create a
+  replacement/movement history, rather than losing the original
+  planned time.
+- Overlap detection warns. Teacher may confirm a legitimate overlap;
+  confirmed override is audited.
+- V1 rejects zero-duration and overnight local sessions. The local end must
+  be strictly after the local start on the same local calendar date.
+- During DST spring-forward, a nonexistent local time shifts forward by the
+  exact DST gap for that occurrence. During fall-back, an ambiguous local
+  time resolves to the first chronological instant. The configured rule is
+  never rewritten and exactly one occurrence is generated.
 
 ## 4. Session lifecycle
 
@@ -108,16 +114,16 @@ explicit applicability condition and stacking behavior.
 
 ### 5.2 No accidental stacking
 
--   Multiple components may coexist.
--   Each component must declare whether it adds a charge, consumes
-    entitlement, discounts another component, or is informational.
--   The system must not add monthly fixed tuition and per-session
-    charges for the same coverage unless the teacher explicitly
-    configured both.
--   A pricing preview must show each component, calculation basis,
-    quantity, unit rate, discounts and final amount.
--   Conflicting or ambiguous configurations require teacher
-    confirmation; do not guess.
+- Multiple components may coexist.
+- Each component must declare whether it adds a charge, consumes
+  entitlement, discounts another component, or is informational.
+- The system must not add monthly fixed tuition and per-session
+  charges for the same coverage unless the teacher explicitly
+  configured both.
+- A pricing preview must show each component, calculation basis,
+  quantity, unit rate, discounts and final amount.
+- Conflicting or ambiguous configurations require teacher
+  confirmation; do not guess.
 
 ### 5.3 Calculation examples
 
@@ -142,15 +148,15 @@ configured.
 
 ### 5.4 Discounts and extras
 
--   Fixed amount and percentage discounts.
--   Effective dates and optional usage limits.
--   Scope: plan, period, session, component or charge.
--   Stacking policy explicitly set: stack, best-of, exclusive or
-    sequential.
--   Extra fees and surcharges are explicit components.
--   Tax support is optional and disabled unless configured.
--   Every calculation stores the exact inputs, rule versions,
-    intermediate lines, rounding and final amount.
+- Fixed amount and percentage discounts.
+- Effective dates and optional usage limits.
+- Scope: plan, period, session, component or charge.
+- Stacking policy explicitly set: stack, best-of, exclusive or
+  sequential.
+- Extra fees and surcharges are explicit components.
+- Tax support is optional and disabled unless configured.
+- Every calculation stores the exact inputs, rule versions,
+  intermediate lines, rounding and final amount.
 
 ### 5.5 Manual overrides
 
@@ -182,21 +188,21 @@ debt.
 
 ## 7. Payments and allocation
 
--   Payment records represent money received.
--   Payments are immutable after posting; correction uses
-    reversal/refund.
--   One payment can be allocated across many charges.
--   One charge can be settled by many payments.
--   Unallocated payment remains available credit.
--   Allocation cannot exceed available payment amount or outstanding
-    charge amount unless explicit overpayment credit handling is used.
--   Payment method, reference, received timestamp, payer and notes are
-    recorded.
--   External references should be unique within provider/tenant where
-    applicable.
--   Payment receipt SMS is sent only after successful posting, not
-    merely after opening a form.
--   A payment can be recorded without allocating it immediately.
+- Payment records represent money received.
+- Payments are immutable after posting; correction uses
+  reversal/refund.
+- One payment can be allocated across many charges.
+- One charge can be settled by many payments.
+- Unallocated payment remains available credit.
+- Allocation cannot exceed available payment amount or outstanding
+  charge amount unless explicit overpayment credit handling is used.
+- Payment method, reference, received timestamp, payer and notes are
+  recorded.
+- External references should be unique within provider/tenant where
+  applicable.
+- Payment receipt SMS is sent only after successful posting, not
+  merely after opening a form.
+- A payment can be recorded without allocating it immediately.
 
 ## 8. Ledger and balances
 
@@ -276,17 +282,17 @@ approves both charges.
 
 ## 12. Date, time and money
 
--   Store instants as UTC `timestamptz`.
--   Store local timezone as an IANA identifier (e.g. `Asia/Tehran`).
--   Store recurring wall-clock time and weekday separately from UTC
-    occurrence instants.
--   Use deterministic DST ambiguity/nonexistence handling and document
-    it in implementation.
--   Use PostgreSQL `date` for all-day calendar dates.
--   Persian calendar is converted at API/UI boundary; never store Jalali
-    dates as free-form strings.
--   Store money as integer Rial, never float.
--   Store the denomination used for user input/display where necessary;
-    convert Toman to Rial explicitly (1 Toman = 10 Rial).
--   Rounding policy is explicit and applied once at defined calculation
-    boundaries.
+- Store instants as UTC `timestamptz`.
+- Store local timezone as an IANA identifier (e.g. `Asia/Tehran`).
+- Store recurring wall-clock time and weekday separately from UTC
+  occurrence instants.
+- Use deterministic DST ambiguity/nonexistence handling and document
+  it in implementation.
+- Use PostgreSQL `date` for all-day calendar dates.
+- Persian calendar is converted at API/UI boundary; never store Jalali
+  dates as free-form strings.
+- Store money as integer Rial, never float.
+- Store the denomination used for user input/display where necessary;
+  convert Toman to Rial explicitly (1 Toman = 10 Rial).
+- Rounding policy is explicit and applied once at defined calculation
+  boundaries.

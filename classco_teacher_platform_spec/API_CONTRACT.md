@@ -79,6 +79,32 @@ search where applicable. Mutations require session-bound CSRF. Cross-tenant
 references return `RESOURCE_NOT_FOUND`; unauthenticated requests return
 `AUTH_REQUIRED`.
 
+## Milestone 4 scheduling endpoints
+
+- `POST /schedules` creates a recurring schedule series and its first version.
+- `GET /schedules` lists tenant-scoped schedule series; `GET /schedules/{id}`
+  returns the series and version history.
+- `POST /schedules/{id}/versions` creates a prospective effective-dated
+  version. Existing generated versions and slots are immutable.
+- `POST /schedules/{id}/activate` and `/deactivate` change future generation
+  eligibility without deleting history.
+- `POST /schedules/{id}/generate` generates a bounded inclusive date window;
+  repeated requests are idempotent and return the existing occurrences.
+- `POST /occurrences/one-off` creates a tenant-scoped one-off occurrence.
+- `GET /occurrences` and `GET /occurrences/{id}` list and retrieve planned
+  occurrences with pagination and optional date/status filters.
+- `POST /occurrences/{id}/skip`, `/reschedule`, `/cancel`, and
+  `/duration` create explicit exceptions. Reschedule and duration changes
+  preserve the original and create one linked replacement.
+- `GET /occurrences/{id}/conflicts` checks teacher, student and class overlap
+  using half-open UTC intervals. Mutations require `confirm_conflict=true` to
+  persist an advisory overlap, which is recorded in the exception history.
+
+Recurring inputs contain weekday, local start time, duration, effective dates,
+and an IANA timezone. Nonexistent local times shift forward by the exact DST
+gap; ambiguous times choose the first chronological instant. Zero-duration and
+overnight local sessions return `VALIDATION_ERROR`.
+
 ## Future command conventions
 
 - `POST /sessions/{id}/complete`

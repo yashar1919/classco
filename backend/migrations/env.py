@@ -9,6 +9,7 @@ from classco.core.config import get_settings
 from classco.infrastructure.persistence.base import Base
 from classco.modules.education import models as education_models  # noqa: F401
 from classco.modules.identity import models as identity_models  # noqa: F401
+from classco.modules.scheduling import models as scheduling_models  # noqa: F401
 
 config = context.config
 settings = get_settings()

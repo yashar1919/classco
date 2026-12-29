@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: float = Field(default=30.0, gt=0)
     log_level: str = "INFO"
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
-    api_title: str = "ClassCo API"
+    api_title: str = "Classco API"
     api_version: str = "0.1.0"
     secret_key: SecretStr = SecretStr("development-only-secret")
     auth_session_ttl_seconds: int = Field(default=60 * 60 * 24 * 30, ge=300)
