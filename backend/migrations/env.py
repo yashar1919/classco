@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from classco.core.config import get_settings
 from classco.infrastructure.persistence.base import Base
+from classco.modules.education import models as education_models  # noqa: F401
 from classco.modules.identity import models as identity_models  # noqa: F401
 
 config = context.config

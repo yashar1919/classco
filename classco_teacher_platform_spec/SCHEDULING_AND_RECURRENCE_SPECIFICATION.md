@@ -1,4 +1,4 @@
-# ClassCo Scheduling and Recurrence Specification
+# Classco Scheduling and Recurrence Specification
 
 ## Canonical concepts
 

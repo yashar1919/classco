@@ -1,6 +1,6 @@
-# ClassCo Backend
+# Classco Backend
 
-FastAPI modular-monolith foundation for the independent ClassCo application.
+FastAPI modular-monolith foundation for the independent Classco application.
 
 ## Requirements
 
@@ -47,10 +47,10 @@ python -m mypy src
 alembic check
 ```
 
-The API is available at `http://localhost:8000`. Foundation endpoints are `/api/v1/health` and `/api/v1/ready`. Milestone 2 adds `/api/v1/auth/register`, `/api/v1/auth/login`, `/api/v1/auth/logout`, `/api/v1/me`, and tenant settings endpoints.
+The API is available at `http://localhost:8000`. Foundation endpoints are `/api/v1/health` and `/api/v1/ready`. Milestone 2 adds identity and tenant settings endpoints; Milestone 3 adds tenant-scoped `/api/v1/students`, `/api/v1/classes`, and explicit class enrollment endpoints.
 
 ## Scope
 
-Milestone 2 contains identity, PostgreSQL-backed opaque sessions, Argon2id passwords, session-bound CSRF protection, membership-based tenant resolution, and tenant settings isolation. Email verification, password recovery, production gateway rate limiting, and all teacher-domain modules remain pending.
+Milestone 2 contains identity, PostgreSQL-backed opaque sessions, Argon2id passwords, session-bound CSRF protection, membership-based tenant resolution, and tenant settings isolation. Milestone 3 contains student/class CRUD, archival, pagination/filtering, and explicit private-class enrollments. Scheduling, sessions, attendance, pricing, billing, finance, packages, messaging, reports, email verification, password recovery, and production gateway rate limiting remain pending.
 
 Authentication uses HttpOnly server-side session cookies. The CSRF cookie is readable by browser code and must be echoed in `X-CSRF-Token` for logout and tenant-settings mutations. Never move authentication tokens to localStorage or sessionStorage.

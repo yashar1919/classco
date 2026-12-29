@@ -1,4 +1,4 @@
-# ClassCo Financial Ledger Specification
+# Classco Financial Ledger Specification
 
 ## Purpose
 

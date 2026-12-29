@@ -1,4 +1,4 @@
-# ClassCo Requirements Traceability
+# Classco Requirements Traceability
 
 This matrix links the first implementation milestones to canonical rules and tests. Later feature milestones extend it.
 
@@ -23,3 +23,8 @@ This matrix links the first implementation milestones to canonical rules and tes
 | CSRF for cookie mutations           | Authorization/security spec    | Session-bound CSRF validation      | Logout/settings tests           |
 | Identity and membership model       | Database/security specs        | Identity models and migration      | PostgreSQL identity tests       |
 | Tenant resource isolation           | Authorization/security spec    | Authenticated tenant dependency    | Cross-tenant settings tests     |
+| Student CRUD and archival           | Product/domain specifications  | Tenant-scoped education service    | Student integration tests       |
+| Private class CRUD and archival     | Product/domain specifications  | Tenant-scoped education service    | Class integration tests         |
+| Explicit enrollment relationship    | Domain/database specifications | Composite tenant FKs and service   | Enrollment integration tests    |
+| One active enrollment per class     | Domain/database specifications | PostgreSQL partial unique index    | Duplicate enrollment test       |
+| Education pagination/filtering      | API contract                   | Limit/offset scoped queries        | Pagination/filter test          |

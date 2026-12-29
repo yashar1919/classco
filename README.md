@@ -1,6 +1,6 @@
-# ClassCo
+# Classco
 
-ClassCo is an independent teacher-first private teaching platform. The
+Classco is an independent teacher-first private teaching platform. The
 backend foundation lives in [backend/](backend/README.md) and uses FastAPI,
 PostgreSQL, SQLAlchemy 2.x, Pydantic 2, and Alembic. The Next.js frontend is
 deferred until the backend API contract is stable.

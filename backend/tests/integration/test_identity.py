@@ -98,6 +98,20 @@ def test_invalid_and_expired_sessions_are_rejected(identity_client: TestClient) 
     identity_client.cookies.clear()
     identity_client.cookies.set("classco_session", "invalid-token", path="/api/v1")
     assert identity_client.get("/api/v1/me").status_code == 401
+
+
+def test_disabled_accounts_cannot_use_existing_sessions(identity_client: TestClient) -> None:
+    register(identity_client, str(uuid4()))
+    session_factory: async_sessionmaker[AsyncSession] = identity_client.app.state.session_factory
+
+    async def disable_account() -> None:
+        async with session_factory() as session:
+            await session.execute(text("UPDATE user_accounts SET status = 'disabled'"))
+            await session.commit()
+
+    assert identity_client.portal is not None
+    identity_client.portal.call(disable_account)
+    assert identity_client.get("/api/v1/me").status_code == 401
     identity_client.cookies.clear()
 
     register(identity_client, str(uuid4()))

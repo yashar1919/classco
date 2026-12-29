@@ -1,4 +1,4 @@
-# ClassCo Deployment and Operations
+# Classco Deployment and Operations
 
 ## Environments
 

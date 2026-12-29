@@ -1,4 +1,4 @@
-# ClassCo Internationalization and Localization
+# Classco Internationalization and Localization
 
 ## Canonical storage
 

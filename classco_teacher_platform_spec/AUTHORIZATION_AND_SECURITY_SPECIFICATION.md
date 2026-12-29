@@ -1,4 +1,4 @@
-# ClassCo Authorization and Security Specification
+# Classco Authorization and Security Specification
 
 ## Identity
 

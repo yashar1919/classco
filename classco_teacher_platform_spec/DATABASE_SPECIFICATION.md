@@ -101,6 +101,20 @@ IDs to establish ownership.
 - V1 partial unique index: at most one active enrollment per class
 - Do not store class pricing/schedule/session arrays on students.
 
+Milestone 3 implementation details:
+
+- `students.tags` is a PostgreSQL string array. Sensitive minor-specific
+  fields are limited to optional date of birth and guardian contact.
+- `classes.class_type` is constrained to `private`.
+- Enrollment composite foreign keys include tenant ID for both class and
+  student references.
+- `uq_active_enrollment_per_class` uniquely indexes `(tenant_id, class_id)`
+  where enrollment status is `active`.
+- Student/class archival and enrollment ending retain history; no destructive
+  delete endpoint is exposed.
+- Scheduling, sessions, attendance, pricing, billing, finance, packages and
+  messaging columns are intentionally absent.
+
 ## 4. Schedule tables
 
 ### `schedule_versions`

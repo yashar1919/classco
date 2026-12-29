@@ -1,4 +1,4 @@
-# ClassCo Packages and Entitlements
+# Classco Packages and Entitlements
 
 This document is canonical for service-credit behavior. Monetary accounting remains in `FINANCIAL_LEDGER_SPECIFICATION.md`.
 

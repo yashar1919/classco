@@ -1,4 +1,4 @@
-# ClassCo API Contract
+# Classco API Contract
 
 Status: Foundation contract
 Base path: `/api/v1`
@@ -57,6 +57,27 @@ Messages are safe for users. SQL, stack traces, credentials, provider payloads, 
 Registration returns an unverified account because no email provider is
 configured. Login and registration rate limiting must be supplied by the
 deployment gateway until an operational limiter is selected.
+
+## Milestone 3 student and class endpoints
+
+- `POST /students`, `GET /students`, `GET /students/{student_id}`, and
+  `PATCH /students/{student_id}` manage tenant-scoped students.
+- `POST /students/{student_id}/archive` and `/restore` perform explicit
+  non-destructive lifecycle transitions.
+- `POST /classes`, `GET /classes`, `GET /classes/{class_id}`, and
+  `PATCH /classes/{class_id}` manage tenant-scoped private classes.
+- `POST /classes/{class_id}/archive` and `/restore` perform explicit
+  non-destructive lifecycle transitions.
+- `POST /classes/{class_id}/enrollments` creates an enrollment only when the
+  student belongs to the current tenant and the class has no active student.
+- `GET /classes/{class_id}/enrollments` lists enrollment history.
+- `DELETE /classes/{class_id}/enrollments/{enrollment_id}` ends an enrollment
+  without deleting its history.
+
+Collections support `limit`, `offset`, status filtering, and name/title
+search where applicable. Mutations require session-bound CSRF. Cross-tenant
+references return `RESOURCE_NOT_FOUND`; unauthenticated requests return
+`AUTH_REQUIRED`.
 
 ## Future command conventions
 

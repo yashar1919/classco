@@ -1,4 +1,4 @@
-# ClassCo Audit, Retention, and Recovery Specification
+# Classco Audit, Retention, and Recovery Specification
 
 ## Audit events
 

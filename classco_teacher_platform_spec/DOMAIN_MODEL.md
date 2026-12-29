@@ -2,50 +2,50 @@
 
 ## 1. Bounded contexts / modules
 
--   Identity: user account, credentials, sessions and recovery.
--   Teacher Workspace: teacher profile, preferences and tenant boundary.
--   Students: student records and contacts.
--   Classes: private class definition and enrollment.
--   Scheduling: recurring schedule versions, exceptions and occurrence
-    generation.
--   Sessions: session lifecycle, attendance, actual duration and notes.
--   Pricing: plans, components, effective assignments, discounts and
-    calculation snapshots.
--   Billing: suggested/approved charges and billing periods.
--   Finance: payments, allocations, ledger, refunds, adjustments and
-    balance projections.
--   Entitlements: package grants, consumption and remaining quantity.
--   Forecasting: future projections, scenario assumptions and forecast
-    snapshots.
--   Messaging: templates, triggers, outbound messages and provider
-    delivery.
--   Reporting: read-optimized queries and exports.
--   Audit: append-only domain/security audit events.
+- Identity: user account, credentials, sessions and recovery.
+- Teacher Workspace: teacher profile, preferences and tenant boundary.
+- Students: student records and contacts.
+- Classes: private class definition and enrollment.
+- Scheduling: recurring schedule versions, exceptions and occurrence
+  generation.
+- Sessions: session lifecycle, attendance, actual duration and notes.
+- Pricing: plans, components, effective assignments, discounts and
+  calculation snapshots.
+- Billing: suggested/approved charges and billing periods.
+- Finance: payments, allocations, ledger, refunds, adjustments and
+  balance projections.
+- Entitlements: package grants, consumption and remaining quantity.
+- Forecasting: future projections, scenario assumptions and forecast
+  snapshots.
+- Messaging: templates, triggers, outbound messages and provider
+  delivery.
+- Reporting: read-optimized queries and exports.
+- Audit: append-only domain/security audit events.
 
 ## 2. Core relationships
 
--   UserAccount 1 --- 1 TeacherProfile.
--   TeacherProfile 1 --- many Students.
--   TeacherProfile 1 --- many Classes.
--   Class 1 --- many ClassEnrollments over time.
--   Student 1 --- many ClassEnrollments.
--   V1 invariant: each active private class has exactly one active
-    enrollment.
--   Class 1 --- many ScheduleVersions.
--   ScheduleVersion 1 --- many ScheduleSlots.
--   Class/Enrollment 1 --- many Sessions.
--   Session 0..1 --- SessionAttendance (V1 one student).
--   Session 0..many SessionNotes.
--   PricingPlan 1 --- many PricingComponents.
--   PricingPlanAssignment belongs to class or enrollment and has
-    effective dates.
--   Session 0..many ChargeSuggestions/Charges.
--   Charge 1 --- many PaymentAllocations.
--   Payment 1 --- many PaymentAllocations.
--   Payment/Charge/Refund/Adjustment/Entitlement events produce ledger
-    or entitlement movements.
--   SMS messages can reference student, class, session, charge, payment
-    or forecast trigger.
+- UserAccount 1 --- 1 TeacherProfile.
+- TeacherProfile 1 --- many Students.
+- TeacherProfile 1 --- many Classes.
+- Class 1 --- many ClassEnrollments over time.
+- Student 1 --- many ClassEnrollments.
+- V1 invariant: each active private class has exactly one active
+  enrollment.
+- Class 1 --- many ScheduleVersions.
+- ScheduleVersion 1 --- many ScheduleSlots.
+- Class/Enrollment 1 --- many Sessions.
+- Session 0..1 --- SessionAttendance (V1 one student).
+- Session 0..many SessionNotes.
+- PricingPlan 1 --- many PricingComponents.
+- PricingPlanAssignment belongs to class or enrollment and has
+  effective dates.
+- Session 0..many ChargeSuggestions/Charges.
+- Charge 1 --- many PaymentAllocations.
+- Payment 1 --- many PaymentAllocations.
+- Payment/Charge/Refund/Adjustment/Entitlement events produce ledger
+  or entitlement movements.
+- SMS messages can reference student, class, session, charge, payment
+  or forecast trigger.
 
 ## 3. Important modeling decisions
 
@@ -106,3 +106,12 @@ validation enforces one active enrollment per private class. - Future
 group support removes/changes that business constraint through a
 reviewed migration; it does not require redesigning student, session or
 payment identity.
+
+## 6. Milestone 3 implementation boundary
+
+- Students use `active`, `paused`, and `archived` statuses.
+- Classes use `active`, `paused`, `completed`, and `archived` statuses.
+- Student and class archival is non-destructive; enrollment rows are retained.
+- Archiving does not automatically change enrollment status.
+- Scheduling, sessions, attendance, pricing, billing, finance, packages,
+  messaging, and reports are outside this milestone.

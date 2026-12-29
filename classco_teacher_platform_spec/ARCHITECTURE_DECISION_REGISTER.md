@@ -1,13 +1,13 @@
-# ClassCo Architecture Decision Register
+# Classco Architecture Decision Register
 
 Status: Proposed for approval
-Scope: New independent ClassCo application
+Scope: New independent Classco application
 
 This register is the canonical location for cross-cutting architecture decisions. Business decisions marked `Approval required: yes` remain pending and must not be encoded as defaults in application behavior.
 
 ## ADR-001 Project independence
 
-Decision: The ten original specification documents and the approved refinement documents are the only source of truth. ClassCo does not migrate from or preserve compatibility with another system.
+Decision: The ten original specification documents and the approved refinement documents are the only source of truth. Classco does not migrate from or preserve compatibility with another system.
 
 Type: Technical. Approval required: no.
 

@@ -58,7 +58,7 @@ workflows are not part of V1.
 
 ## Project independence
 
-ClassCo is a completely new and independent application. This package
+Classco is a completely new and independent application. This package
 is the only project source of truth. It does not depend on, migrate from,
 or preserve compatibility with any earlier application, repository,
 database, worktree or deployment.

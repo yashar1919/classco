@@ -22,6 +22,7 @@ from classco.modules.identity.security import (
     hash_token,
     new_token,
     normalize_email,
+    tokens_equal,
     verify_password,
 )
 
@@ -123,7 +124,7 @@ async def load_identity(
         .where(Membership.user_id == auth_session.user_id, Membership.is_active.is_(True))
         .order_by(Membership.created_at)
     )
-    if user is None or membership is None:
+    if user is None or user.status != "active" or membership is None:
         raise AppError("AUTH_REQUIRED", "Authentication is required.", 401)
     tenant = await session.get(Tenant, membership.tenant_id)
     if tenant is None:
@@ -145,9 +146,8 @@ async def revoke_session(request: Request, session: AsyncSession) -> None:
 def verify_csrf(request: Request, csrf_token: str | None, auth_session: AuthSession | None) -> None:
     if auth_session is None or not csrf_token or not request.cookies.get("classco_csrf"):
         raise AppError("CSRF_TOKEN_INVALID", "The CSRF token is invalid.", 403)
-    if (
-        csrf_token != request.cookies["classco_csrf"]
-        or hash_token(csrf_token) != auth_session.csrf_token_hash
+    if not tokens_equal(csrf_token, request.cookies["classco_csrf"]) or not tokens_equal(
+        hash_token(csrf_token), auth_session.csrf_token_hash
     ):
         raise AppError("CSRF_TOKEN_INVALID", "The CSRF token is invalid.", 403)
 

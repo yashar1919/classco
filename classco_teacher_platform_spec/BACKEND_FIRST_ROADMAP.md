@@ -1,4 +1,4 @@
-# ClassCo Backend-First Roadmap
+# Classco Backend-First Roadmap
 
 The backend is implemented before the Next.js frontend. Every milestone produces a documented, testable API contract for future frontend workflows.
 

@@ -14,7 +14,7 @@
 
 This is a new independent backend. The specification package is the only
 source of truth; do not depend on or preserve compatibility with any
-previous ClassCo implementation.
+previous Classco implementation.
 
 ## 2. Layering
 
