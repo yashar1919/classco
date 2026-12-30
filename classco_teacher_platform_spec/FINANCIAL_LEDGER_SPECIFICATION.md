@@ -11,6 +11,8 @@ Money is integer Rial. A posted journal has one or more lines and balanced debit
 Minimum operational accounts:
 
 - receivable: approved amount owed;
+- revenue: counterpart for an approved receivable in the operational
+  subledger; this is not a statutory revenue-recognition ledger;
 - received_funds: money posted by the teacher;
 - customer_credit: unapplied payment available to the student;
 - discount: approved reduction in a charge;
@@ -37,7 +39,9 @@ Unallocated payment is visible as monetary credit. Package/session/minute credit
 
 ## Refunds and reversals
 
-A refund creates a linked reversing journal. Existing payments, allocations, and journals are not edited. A refund may require allocation reversal before funds are returned. Partial refunds preserve the remaining payment history.
+A refund creates a linked append-only event. An ordinary refund is approved as internal customer credit owned by the student; it never initiates or proves an external cash transfer. If the refunded amount was allocated to a recognized charge, post a balanced journal debiting the same `revenue` account credited by the source charge and crediting `customer_credit`, with exact source charge and source journal references. If it was still unapplied, the original customer-credit liability already exists and no second liability journal is posted. Existing payments, allocations, and journals are not edited. Ordinary payment refunds may be partial and repeated up to the cumulative refundable remainder. Package refunds identify the purchase and grant, reverse only unused quantity, and value ordinary session/minute packages as `ROUND_HALF_UP(purchase_snapshot_amount * refunded_quantity / purchase_snapshot_quantity)` using Decimal arithmetic. Stored-value refunds are rejected until an approved valuation rule exists.
+
+Package refunds are internal customer-credit adjustments: they debit the applicable revenue/reversal account and credit `customer_credit`; they do not imply that money left Classco. Any actual provider or bank settlement is a separate manually reported external settlement event with its own reference and audit record.
 
 ## Discounts, waivers, and adjustments
 
@@ -74,3 +78,31 @@ A 90-minute delivery can be charged at 10,200,000 Rial, the planned full amount,
 `charges`, `charge_lines`, `charge_suggestions`, `payments`, `payment_allocations`, `refunds`, `account_adjustments`, `financial_journals`, `financial_journal_lines`, `entitlement_accounts`, `entitlement_grants`, and `entitlement_movements`.
 
 All tenant-owned records use composite tenant-safe foreign keys. Posted records use restrictive deletes.
+
+## Milestone 6 V1 decisions
+
+- An approved charge posts exactly once as debit `receivable` / credit
+  `revenue`. The approved charge and calculation snapshot remain the source
+  references; current pricing is never recalculated.
+- A posted payment creates debit `received_funds` / credit
+  `customer_credit`. Allocation transfers credit to receivable and is locked
+  against both payment and charge remainders.
+- Refund approval is append-only and idempotent. An allocated refund debits
+  the source charge's `revenue` account and credits student-owned
+  `customer_credit`; an unapplied refund creates no duplicate liability
+  because the payment journal already represents that customer credit. Source
+  charge and original journal references are preserved. Refunds never debit
+  `received_funds` and never prove external settlement. Package refunds are a
+  separate purchase-scoped flow and may coexist on one payment.
+- Payment recording never grants a package. An explicit package purchase is
+  required and may link a posted payment atomically.
+- Package policy is explicit expiry, no rollover, oldest-expiring-first
+  consumption, and restoration only through an explicit audited reversal
+  referencing the exact source movement. Consumption may split across grants
+  under one operation id, and expiry is evaluated in the occurrence's local
+  teacher timezone.
+- Customer credit is a tenant/student-owned subledger dimension on the
+  existing double-entry journals. Its available balance is derived from
+  `customer_credit` journal lines and can be applied only to that student's
+  approved charge.
+  Refunds may reverse only unused package entitlement.

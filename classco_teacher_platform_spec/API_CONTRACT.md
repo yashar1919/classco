@@ -115,8 +115,35 @@ overnight local sessions return `VALIDATION_ERROR`.
 - `POST /payments`
 - `POST /payments/{id}/allocations`
 - `POST /payments/{id}/refunds`
+- `POST /refunds/{id}/external-settlement`
 - `POST /package-purchases`
 - `POST /entitlements/{id}/adjust`
+
+Milestone 6 adds:
+
+- `POST /charges/{id}/post` posts an approved charge as a receivable journal.
+- `POST /payments` records an immutable payment and unapplied credit.
+- `POST /payments/{id}/allocations` allocates credit to an approved charge.
+- `POST /payments/{id}/refunds` approves a partial or full internal refund of
+  the refundable payment remainder. Allocated amounts become student-owned
+  customer credit through a source-linked journal; unapplied amounts do not
+  create a duplicate liability. It never executes or proves a cash transfer.
+- `GET /customer-credit-accounts/{id}` reads the tenant/student-owned credit
+  balance derived from the double-entry journal.
+- `POST /customer-credit-accounts/{id}/allocations` applies owned credit to
+  that student's approved charge with idempotency and row locking.
+- `POST /package-purchases` explicitly creates a package purchase and grant;
+  payment alone never grants entitlement.
+- `POST /entitlement-accounts/{id}/consume` and `/restore` append entitlement
+  movements with row locking and idempotency.
+
+All Milestone 6 command endpoints require authenticated tenant context,
+CSRF protection, and `Idempotency-Key`. Posted journal, payment, refund, and
+entitlement history is never updated or deleted through the API. Package
+refunds identify the purchase and quantity; stored-value refunds are
+rejected until valuation is approved. External settlement reporting records
+an event only, requires `Idempotency-Key`, and does not post a cash-transfer
+journal.
 
 Commands return the authoritative resulting resource and any calculation breakdown. They do not expose arbitrary status mutation.
 

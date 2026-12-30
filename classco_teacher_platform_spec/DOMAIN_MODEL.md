@@ -44,6 +44,10 @@
 - Payment 1 --- many PaymentAllocations.
 - Payment/Charge/Refund/Adjustment/Entitlement events produce ledger
   or entitlement movements.
+- FinancialJournal 1 --- many FinancialJournalLines; posted journals are
+  balanced and immutable.
+- EntitlementAccount 1 --- many EntitlementGrants and
+  EntitlementMovements; entitlement movements are separate from money.
 - SMS messages can reference student, class, session, charge, payment
   or forecast trigger.
 
@@ -84,6 +88,15 @@ other.
 ### Forecast is not debt
 
 Forecasts are projections and must not be posted to the ledger.
+
+### Finance and entitlement lifecycle
+
+Approved charges post a receivable journal exactly once. Payments first
+create unapplied customer credit; allocations transfer that credit to
+receivables. Refunds and corrections create compensating journals rather
+than mutating posted records. Explicit package purchases create immutable
+pricing snapshots and entitlement grants; payment records alone do not grant
+service credit.
 
 ## 4. Effective dating and snapshots
 

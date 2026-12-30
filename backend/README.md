@@ -49,6 +49,11 @@ alembic check
 
 The API is available at `http://localhost:8000`. Foundation endpoints are `/api/v1/health` and `/api/v1/ready`. Milestone 2 adds identity and tenant settings endpoints; Milestone 3 adds tenant-scoped `/api/v1/students`, `/api/v1/classes`, and explicit class enrollment endpoints.
 
+Finance migrations are forward-only. In particular, migrations `20261230_14`
+and `20261230_15` refuse downgrade because removing refund history or restoring
+an earlier journal uniqueness or refund-cap rule could make the ledger
+inconsistent.
+
 ## Scope
 
 Milestone 2 contains identity, PostgreSQL-backed opaque sessions, Argon2id passwords, session-bound CSRF protection, membership-based tenant resolution, and tenant settings isolation. Milestone 3 contains student/class CRUD, archival, pagination/filtering, and explicit private-class enrollments. Scheduling, sessions, attendance, pricing, billing, finance, packages, messaging, reports, email verification, password recovery, and production gateway rate limiting remain pending.

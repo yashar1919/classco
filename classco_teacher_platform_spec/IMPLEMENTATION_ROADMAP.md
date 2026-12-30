@@ -91,6 +91,12 @@ Exit: - Concurrent payment/allocation tests pass. - No
 over-allocation. - Financial history is immutable and auditable. -
 Package quantity and money balance remain distinct.
 
+Milestone 6 policy decisions: approved charges post debit receivable /
+credit revenue; payments create unapplied customer credit; refunds require
+allocation reversal first; package grants require an explicit purchase,
+use explicit expiry with no rollover, consume oldest-expiring grants first,
+and restore only through explicit audited reversal.
+
 ## 9. Phase 7 --- Forecasting
 
 Tasks: - Forecast input model. - Simulation over future schedule. -

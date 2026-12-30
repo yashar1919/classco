@@ -203,6 +203,11 @@ debt.
 - Payment receipt SMS is sent only after successful posting, not
   merely after opening a form.
 - A payment can be recorded without allocating it immediately.
+- An approved ordinary refund becomes internal customer credit owned by the
+  student. Allocated amounts debit the source charge's revenue account and
+  credit customer credit; unapplied amounts do not create a second liability.
+  Refund journals never debit received funds and do not represent external
+  cash settlement. External settlement is a separate manually reported event.
 
 ## 8. Ledger and balances
 
@@ -241,6 +246,19 @@ custom entitlement - carryover/credit policy - whether additional
 sessions are charged separately
 
 Monthly fixed tuition must not be inferred from four weekly sessions.
+
+### 9.1 Milestone 6 package and finance policy
+
+- Recording a payment alone never grants a package entitlement.
+- A package purchase records the pricing-version/component snapshot, payment
+  reference, purchased quantity, and explicit expiry date when supplied.
+- V1 package balances do not roll over. When several grants are available,
+  consumption uses the oldest expiring grant first.
+- Consumption and restoration are append-only entitlement movements. A
+  restoration is an explicit audited reversal and cannot create a negative
+  historical movement.
+- A package refund can reverse only unused entitlement; consumed quantity must
+  be restored or the refund is rejected by the financial service.
 
 ## 10. Forecast engine
 

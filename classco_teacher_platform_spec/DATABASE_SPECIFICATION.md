@@ -269,9 +269,10 @@ positive quantity, unit rate in Rial, and derived rounded amount.
 ### `refunds`
 
 - `id`, `teacher_id`, payment_id, amount_rial, reason, status,
-  created_at
-- refunds create reversal ledger movements; no destructive payment
-  update
+  created_at, source_charge_id, source_journal_id
+- allocated refunds preserve source charge/journal references and post
+  revenue-debit/customer-credit-credit journals; unapplied refunds do not
+  create duplicate customer-credit liability; no destructive payment update
 
 ### `ledger_entries`
 
@@ -360,7 +361,9 @@ Every projection must be rebuildable from canonical source records.
 - All tenant-owned FKs must enforce matching teacher_id using
   composite FKs.
 - Unique constraints must be tenant-scoped.
-- All posted finance and entitlement movements are append-only.
+- All posted finance and entitlement movements are append-only. Payment
+  student ownership is enforced by a tenant-safe composite foreign key to
+  students.
 - Payment posting, allocation, charge approval, refund and entitlement
   consumption are transactional.
 - Use `SELECT ... FOR UPDATE` or equivalent locking for contested
@@ -406,3 +409,13 @@ package, stored-value and composite pricing because they are confirmed
 product requirements. Reconcile the current canonical backend spec and
 existing SQL decisions before generating migrations. Never create
 parallel conflicting schemas.
+
+### Milestone 6 implementation notes
+
+Migration `20261229_09` adds tenant-safe `payments`, `payment_allocations`,
+`refunds`, `financial_journals`, `financial_journal_lines`,
+`package_purchases`, `entitlement_accounts`, `entitlement_grants`, and
+`entitlement_movements`. Journal posting uses a deferred PostgreSQL balance
+trigger; posted journals and lines are protected by immutability triggers.
+Payment and entitlement commands lock contested rows and use tenant-scoped
+idempotency constraints.
