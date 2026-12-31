@@ -166,6 +166,64 @@ async def _post_journal(
     return journal
 
 
+async def _payment_commitment_totals(
+    session: AsyncSession, payment_id: UUID
+) -> tuple[int, int, int, int, int]:
+    allocated = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(PaymentAllocation.amount_rial), 0)).where(
+                PaymentAllocation.payment_id == payment_id
+            )
+        )
+        or 0
+    )
+    package_spent = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(PackagePurchase.amount_rial), 0)).where(
+                PackagePurchase.payment_id == payment_id
+            )
+        )
+        or 0
+    )
+    ordinary_refunded = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(Refund.amount_rial), 0)).where(
+                Refund.payment_id == payment_id,
+                Refund.status == "posted",
+                Refund.package_purchase_id.is_(None),
+            )
+        )
+        or 0
+    )
+    package_refunded = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(Refund.amount_rial), 0)).where(
+                Refund.payment_id == payment_id,
+                Refund.status == "posted",
+                Refund.package_purchase_id.is_not(None),
+            )
+        )
+        or 0
+    )
+    source_reversed = int(
+        await session.scalar(
+            select(func.coalesce(func.sum(RefundSourceAllocation.amount_rial), 0))
+            .join(Refund, Refund.id == RefundSourceAllocation.refund_id)
+            .where(Refund.payment_id == payment_id, Refund.status == "posted")
+        )
+        or 0
+    )
+    return allocated, package_spent, ordinary_refunded, package_refunded, source_reversed
+
+
+def _ordinary_refundable_remainder(
+    payment_amount: int,
+    package_spent: int,
+    ordinary_refunded: int,
+) -> int:
+    return payment_amount - package_spent - ordinary_refunded
+
+
 async def post_charge(
     session: AsyncSession,
     identity: Identity,
@@ -174,6 +232,23 @@ async def post_charge(
     request_id: str | None = None,
 ) -> tuple[Charge, FinancialJournal]:
     user, tenant, _ = identity
+    existing_by_key = await session.scalar(
+        select(FinancialJournal).where(
+            FinancialJournal.tenant_id == tenant.id,
+            FinancialJournal.idempotency_key == idempotency_key,
+        )
+    )
+    if existing_by_key is not None:
+        if existing_by_key.charge_id != charge_id:
+            raise AppError("IDEMPOTENCY_CONFLICT", "The idempotency key was already used.", 409)
+        charge = await session.scalar(
+            select(Charge).where(
+                Charge.tenant_id == tenant.id, Charge.id == charge_id
+            )
+        )
+        if charge is None:
+            raise _not_found("The charge was not found.")
+        return charge, existing_by_key
     charge = await session.scalar(
         select(Charge)
         .where(Charge.tenant_id == tenant.id, Charge.id == charge_id)
@@ -193,23 +268,39 @@ async def post_charge(
         return charge, existing
     if charge.status != "approved":
         raise AppError("CHARGE_REQUIRES_APPROVAL", "Only approved charges can be posted.", 409)
-    journal = await _post_journal(
-        session,
-        tenant_id=tenant.id,
-        user_id=user.id,
-        entry_type="receivable",
-        idempotency_key=idempotency_key,
-        description="Approved charge receivable",
-        charge_id=charge.id,
-        lines=[
-            ("receivable", "debit", charge.amount_rial, "Approved amount owed"),
-            ("revenue", "credit", charge.amount_rial, "Approved charge revenue"),
-        ],
-        metadata={
-            "snapshot_id": str(charge.snapshot_id),
-            "suggestion_id": str(charge.suggestion_id),
-        },
-    )
+    try:
+        async with session.begin_nested():
+            journal = await _post_journal(
+                session,
+                tenant_id=tenant.id,
+                user_id=user.id,
+                entry_type="receivable",
+                idempotency_key=idempotency_key,
+                description="Approved charge receivable",
+                charge_id=charge.id,
+                lines=[
+                    ("receivable", "debit", charge.amount_rial, "Approved amount owed"),
+                    ("revenue", "credit", charge.amount_rial, "Approved charge revenue"),
+                ],
+                metadata={
+                    "snapshot_id": str(charge.snapshot_id),
+                    "suggestion_id": str(charge.suggestion_id),
+                },
+            )
+    except IntegrityError as exc:
+        existing_by_key = await session.scalar(
+            select(FinancialJournal).where(
+                FinancialJournal.tenant_id == tenant.id,
+                FinancialJournal.idempotency_key == idempotency_key,
+            )
+        )
+        if existing_by_key is None:
+            raise
+        if existing_by_key.charge_id != charge.id:
+            raise AppError(
+                "IDEMPOTENCY_CONFLICT", "The idempotency key was already used.", 409
+            ) from exc
+        return charge, existing_by_key
     session.add(
         AuditEvent(
             tenant_id=tenant.id,
@@ -665,14 +756,12 @@ async def refund_payment(
         if existing.request_hash != request_hash:
             raise AppError("IDEMPOTENCY_CONFLICT", "The idempotency key was already used.", 409)
         return existing
-    refunded = await session.scalar(
-        select(func.coalesce(func.sum(Refund.amount_rial), 0)).where(
-            Refund.tenant_id == tenant.id,
-            Refund.payment_id == payment.id,
-            Refund.status == "posted",
-        )
+    _, package_spent, ordinary_refunded, _, _ = await _payment_commitment_totals(
+        session, payment.id
     )
-    if payload.amount_rial > payment.amount_rial - int(refunded or 0):
+    if payload.amount_rial > _ordinary_refundable_remainder(
+        payment.amount_rial, package_spent, ordinary_refunded
+    ):
         raise AppError(
             "REFUND_EXCEEDS_REMAINDER", "The refund exceeds the refundable payment balance.", 409
         )
@@ -1205,6 +1294,12 @@ async def purchase_package(
                 "Only posted payments can fund a package purchase.",
                 409,
             )
+        if payment.student_id is None:
+            raise AppError(
+                "PAYMENT_OWNER_REQUIRED",
+                "A package purchase requires a payment owned by the same student.",
+                409,
+            )
         if payment.student_id is not None and payment.student_id != payload.student_id:
             raise AppError(
                 "PAYMENT_PURCHASE_OWNER_MISMATCH",
@@ -1221,16 +1316,12 @@ async def purchase_package(
                 PackagePurchase.tenant_id == tenant.id, PackagePurchase.payment_id == payment.id
             )
         )
-        refunded = await session.scalar(
-            select(func.coalesce(func.sum(Refund.amount_rial), 0)).where(
-                Refund.tenant_id == tenant.id,
-                Refund.payment_id == payment.id,
-                Refund.status == "posted",
-            )
+        _, package_spent, ordinary_refunded, package_refunded, _ = (
+            await _payment_commitment_totals(session, payment.id)
         )
-        if component.amount_rial > payment.amount_rial - int(allocated or 0) - int(
-            package_spent or 0
-        ) - int(refunded or 0):
+        if component.amount_rial > payment.amount_rial - int(allocated or 0) - package_spent - (
+            ordinary_refunded + package_refunded
+        ):
             raise AppError(
                 "PAYMENT_ALLOCATION_EXCEEDS_REMAINDER",
                 "The payment cannot fund this package purchase.",

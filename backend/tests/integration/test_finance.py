@@ -784,10 +784,13 @@ def test_paid_package_purchase_concurrent_same_key_has_one_balanced_journal(
 ) -> None:
     payment_id, purchase_id = prepare_package_refund_case(client)
     factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+    package_payload = client.portal.call(
+        _get_package_purchase_payload, factory, UUID(purchase_id)
+    )
     payment = client.post(
         "/api/v1/payments",
         headers=csrf_headers(client, "paid-package-second-payment"),
-        json=payment_payload(200_000),
+        json=payment_payload(200_000, package_payload["student_id"]),
     )
     assert payment.status_code == 201, payment.text
 
@@ -850,12 +853,15 @@ def test_paid_package_purchase_rolls_back_all_artifacts_on_late_failure(
 ) -> None:
     payment_id, purchase_id = prepare_package_refund_case(client)
     factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+    package_payload = client.portal.call(
+        _get_package_purchase_payload, factory, UUID(purchase_id)
+    )
     import classco.modules.finance.service as finance_service
 
     payment = client.post(
         "/api/v1/payments",
         headers=csrf_headers(client, "paid-package-rollback-payment"),
-        json=payment_payload(200_000),
+        json=payment_payload(200_000, package_payload["student_id"]),
     )
     assert payment.status_code == 201, payment.text
     payment_id = payment.json()["id"]
@@ -1451,6 +1457,48 @@ async def _get_package_purchase_payload(
             "student_id": str(purchase.student_id),
             "enrollment_id": str(purchase.enrollment_id),
         }
+
+
+def _prepare_two_approved_charges(client: TestClient) -> tuple[str, str]:
+    register(client)
+    student = client.post(
+        "/api/v1/students",
+        headers=csrf_headers(client, "charge-post-race-student"),
+        json={"full_name": "Charge Post Race Owner"},
+    ).json()
+    plan = client.post(
+        "/api/v1/pricing-plans",
+        headers=csrf_headers(client, "charge-post-race-plan"),
+        json={"name": "Charge Post Race Plan"},
+    ).json()
+    version = client.post(
+        f"/api/v1/pricing-plans/{plan['id']}/versions",
+        headers=csrf_headers(client, "charge-post-race-version"),
+        json={"effective_from": "2026-01-01"},
+    ).json()
+    client.post(
+        f"/api/v1/pricing-versions/{version['id']}/components",
+        headers=csrf_headers(client, "charge-post-race-component"),
+        json={"name": "Charge Post Race Session", "model": "per_session", "amount_rial": 10_000},
+    ).json()
+    charge_ids: list[str] = []
+    for suffix in ("one", "two"):
+        suggestion = client.post(
+            "/api/v1/charge-suggestions",
+            headers=csrf_headers(client, f"charge-post-race-suggestion-{suffix}"),
+            json={
+                "version_id": version["id"],
+                "planned_minutes": 60,
+                "student_id": student["id"],
+            },
+        ).json()
+        charge = client.post(
+            f"/api/v1/charge-suggestions/{suggestion['id']}/approve",
+            headers=csrf_headers(client, f"charge-post-race-approval-{suffix}"),
+            json={"reason": "Charge post idempotency"},
+        ).json()
+        charge_ids.append(charge["id"])
+    return charge_ids[0], charge_ids[1]
 
 
 @pytest.mark.integration
@@ -3479,3 +3527,236 @@ def test_stored_value_package_refund_is_rejected(client: TestClient) -> None:
     )
     assert refund.status_code == 422
     assert refund.json()["error"]["code"] == "STORED_VALUE_REFUND_UNVALUED"
+
+
+@pytest.mark.integration
+def test_ordinary_refund_reserves_paid_package_commitment(client: TestClient) -> None:
+    payment_id, purchase_id = prepare_package_refund_case(client)
+    factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+
+    ordinary = client.post(
+        f"/api/v1/payments/{payment_id}/refunds",
+        headers=csrf_headers(client, "paid-package-ordinary-refund"),
+        json={"amount_rial": 1, "reason": "Cannot refund active package value"},
+    )
+    assert ordinary.status_code == 409
+    assert ordinary.json()["error"]["code"] == "REFUND_EXCEEDS_REMAINDER"
+
+    package_refund = client.post(
+        f"/api/v1/payments/{payment_id}/refunds",
+        headers=csrf_headers(client, "paid-package-internal-refund"),
+        json={"package_purchase_id": purchase_id, "quantity": 1, "reason": "Unused package"},
+    )
+    assert package_refund.status_code == 201, package_refund.text
+    ordinary_after_package_refund = client.post(
+        f"/api/v1/payments/{payment_id}/refunds",
+        headers=csrf_headers(client, "paid-package-ordinary-after-refund"),
+        json={"amount_rial": 1, "reason": "Package value remains reserved"},
+    )
+    assert ordinary_after_package_refund.status_code == 409
+
+    async def verify() -> None:
+        async with factory() as session:
+            tenant_id = (await allocation_identity(session))[1].id
+            assert (
+                await session.scalar(
+                    select(func.count(Refund.id)).where(
+                        Refund.tenant_id == tenant_id,
+                        Refund.payment_id == UUID(payment_id),
+                        Refund.package_purchase_id.is_(None),
+                    )
+                )
+                == 0
+            )
+
+    client.portal.call(verify)
+
+
+@pytest.mark.integration
+def test_unassigned_payment_cannot_fund_package_and_rolls_back(client: TestClient) -> None:
+    package = prepare_entitlement_package(client, "unassigned-package-payment")
+    payment = client.post(
+        "/api/v1/payments",
+        headers=csrf_headers(client, "unassigned-package-payment"),
+        json=payment_payload(100_000),
+    )
+    assert payment.status_code == 201, payment.text
+    factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+    payload = client.portal.call(
+        _get_package_purchase_payload, factory, UUID(package["purchase_id"])
+    )
+    payload["payment_id"] = payment.json()["id"]
+    response = client.post(
+        "/api/v1/package-purchases",
+        headers=csrf_headers(client, "unassigned-package-attempt"),
+        json=payload,
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "PAYMENT_OWNER_REQUIRED"
+
+    async def verify() -> None:
+        async with factory() as session:
+            tenant_id = (await allocation_identity(session))[1].id
+            assert (
+                await session.scalar(
+                    select(func.count(PackagePurchase.id)).where(
+                        PackagePurchase.tenant_id == tenant_id,
+                        PackagePurchase.idempotency_key == "unassigned-package-attempt",
+                    )
+                )
+                == 0
+            )
+            assert (
+                await session.scalar(
+                    select(func.count(FinancialJournal.id)).where(
+                        FinancialJournal.tenant_id == tenant_id,
+                        FinancialJournal.idempotency_key == "unassigned-package-attempt:payment",
+                    )
+                )
+                == 0
+            )
+
+    client.portal.call(verify)
+
+
+@pytest.mark.integration
+def test_database_rejects_unassigned_funded_package_and_cross_tenant_payment(
+    client: TestClient,
+) -> None:
+    package = prepare_entitlement_package(client, "database-payment-owner")
+    payment = client.post(
+        "/api/v1/payments",
+        headers=csrf_headers(client, "database-unassigned-payment"),
+        json=payment_payload(100_000),
+    )
+    assert payment.status_code == 201, payment.text
+    payment_id = UUID(payment.json()["id"])
+    factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+
+    async def attempt_direct_write() -> str:
+        async with factory() as session:
+            user, tenant, _ = await allocation_identity(session)
+            existing = await session.get(PackagePurchase, UUID(package["purchase_id"]))
+            assert existing is not None
+            session.add(
+                PackagePurchase(
+                    tenant_id=tenant.id,
+                    pricing_version_id=existing.pricing_version_id,
+                    component_id=existing.component_id,
+                    payment_id=payment_id,
+                    student_id=existing.student_id,
+                    enrollment_id=existing.enrollment_id,
+                    quantity=existing.quantity,
+                    amount_rial=existing.amount_rial,
+                    unit=existing.unit,
+                    expires_at=existing.expires_at,
+                    snapshot_json=existing.snapshot_json,
+                    idempotency_key="database-unassigned-package",
+                    request_hash="d" * 64,
+                    created_by_user_id=user.id,
+                    created_at=datetime.now(UTC),
+                )
+            )
+            try:
+                await session.flush()
+            except IntegrityError:
+                await session.rollback()
+                return "rejected"
+            await session.rollback()
+            return "accepted"
+
+    assert client.portal.call(attempt_direct_write) == "rejected"
+
+    register(client)
+    tenant_b_package = prepare_entitlement_package(client, "cross-tenant-package-payment")
+    cross_tenant = client.post(
+        "/api/v1/package-purchases",
+        headers=csrf_headers(client, "cross-tenant-package-attempt"),
+        json={
+            **client.portal.call(
+                _get_package_purchase_payload,
+                client.app.state.session_factory,
+                UUID(tenant_b_package["purchase_id"]),
+            ),
+            "payment_id": str(payment_id),
+        },
+    )
+    assert cross_tenant.status_code == 404
+
+
+@pytest.mark.integration
+def test_charge_post_idempotency_key_conflict_is_atomic(client: TestClient) -> None:
+    charge_ids = _prepare_two_approved_charges(client)
+    first = client.post(
+        f"/api/v1/charges/{charge_ids[0]}/post",
+        headers=csrf_headers(client, "charge-post-reuse"),
+    )
+    assert first.status_code == 200, first.text
+    repeated = client.post(
+        f"/api/v1/charges/{charge_ids[0]}/post",
+        headers=csrf_headers(client, "charge-post-reuse"),
+    )
+    assert repeated.status_code == 200
+    conflict = client.post(
+        f"/api/v1/charges/{charge_ids[1]}/post",
+        headers=csrf_headers(client, "charge-post-reuse"),
+    )
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+    factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+
+    async def verify() -> None:
+        async with factory() as session:
+            tenant_id = (await allocation_identity(session))[1].id
+            journals = list(
+                await session.scalars(
+                    select(FinancialJournal).where(
+                        FinancialJournal.tenant_id == tenant_id,
+                        FinancialJournal.idempotency_key == "charge-post-reuse",
+                    )
+                )
+            )
+            assert len(journals) == 1
+            assert journals[0].charge_id == UUID(charge_ids[0])
+
+    client.portal.call(verify)
+
+
+@pytest.mark.integration
+def test_concurrent_charge_post_key_reuse_creates_one_journal(client: TestClient) -> None:
+    charge_ids = _prepare_two_approved_charges(client)
+    factory: async_sessionmaker[AsyncSession] = client.app.state.session_factory
+
+    async def post_once(charge_id: str) -> str:
+        from classco.modules.finance.service import post_charge
+
+        async with factory() as session:
+            identity = await allocation_identity(session)
+            try:
+                await post_charge(session, identity, UUID(charge_id), "charge-post-race")
+                await session.commit()
+                return "posted"
+            except AppError as error:
+                await session.rollback()
+                return error.code
+
+    results = client.portal.call(
+        lambda: asyncio.gather(post_once(charge_ids[0]), post_once(charge_ids[1]))
+    )
+    assert sorted(results) == ["IDEMPOTENCY_CONFLICT", "posted"]
+
+    async def verify() -> None:
+        async with factory() as session:
+            tenant_id = (await allocation_identity(session))[1].id
+            assert (
+                await session.scalar(
+                    select(func.count(FinancialJournal.id)).where(
+                        FinancialJournal.tenant_id == tenant_id,
+                        FinancialJournal.idempotency_key == "charge-post-race",
+                    )
+                )
+                == 1
+            )
+
+    client.portal.call(verify)

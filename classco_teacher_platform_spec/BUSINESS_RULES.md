@@ -250,6 +250,8 @@ Monthly fixed tuition must not be inferred from four weekly sessions.
 ### 9.1 Milestone 6 package and finance policy
 
 - Recording a payment alone never grants a package entitlement.
+- A payment without a student owner cannot fund a package purchase; funded
+  package credit must remain owned by the package's student.
 - A package purchase records the pricing-version/component snapshot, payment
   reference, purchased quantity, and explicit expiry date when supplied.
 - V1 package balances do not roll over. When several grants are available,
